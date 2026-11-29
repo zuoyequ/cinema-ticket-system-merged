@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // 滑块校验仅用于本次登录，主页切换不创建验证码组件。
 Page({
   data: {
@@ -34,7 +35,7 @@ Page({
     this._pendingLogin = null;
     this.setData({ showVerify: false, submitting: true });
     wx.request({
-      url: 'http://127.0.0.1:8080/check_login',
+      url: API_BASE_URL + "/check_login",
       data: credentials,
       success: (res) => {
         if (res.statusCode !== 200 || !res.data || !res.data.id) {

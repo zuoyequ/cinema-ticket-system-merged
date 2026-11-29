@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/shopping-cart/shopping-cart.js
 Page({
 
@@ -39,7 +40,7 @@ Page({
           icon:'success'
         })
         wx.request({
-          url: 'http://127.0.0.1:8080/insert_shoppingorder',
+          url: API_BASE_URL + "/insert_shoppingorder",
           data:{
             id:id,
             index:index,
@@ -167,7 +168,7 @@ Page({
       console.log(id)
       var that=this
       wx.request({
-        url: 'http://127.0.0.1:8080/shopping_cart',
+        url: API_BASE_URL + "/shopping_cart",
         data:{
           id:id
         },

@@ -122,6 +122,8 @@ services:
         condition: service_healthy
       memcached:
         condition: service_started
+      nacos:
+        condition: service_healthy
     environment:
       DB_URL: "jdbc:mysql://mysql:3306/cinema?serverTimezone=GMT%2B8&useUnicode=true&characterEncoding=utf8"
       DB_USERNAME: root
@@ -133,11 +135,93 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
       MEMCACHED_ENABLED: "true"
       MEMCACHED_SERVERS: "memcached:11211"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      NACOS_ADDR: "nacos:8848"
       TZ: Asia/Shanghai
     ports:
       - "8080:8080"
+      # Sentinel 指标与控制台通信端口，用于控制台查看机器并下发流控/熔断规则
+      - "8719:8719"
+
+  # ==================== 服务治理与可观测性（同学B：微服务基础设施）====================
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: cinema-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      PREFER_HOST_MODE: hostname
+      NACOS_AUTH_ENABLED: "false"
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/nacos/"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  prometheus:
+    image: prom/prometheus:v2.53.2
+    container_name: cinema-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.console.libraries=/etc/prometheus/console_libraries
+      - --web.console.templates=/etc/prometheus/consoles
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - cinema-prometheus-data:/prometheus
+    depends_on:
+      backend:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana-oss:11.2.0
+    container_name: cinema-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+
+  # Optional: docker compose --profile search up -d elasticsearch
+  # Backend startup and the original business APIs do not depend on this service.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    profiles: ["search"]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - cinema-es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
 volumes:
+  cinema-es-data:
   cinema-mysql-data:
   cinema-redis-data:
   cinema-kafka-data:
+  cinema-prometheus-data:

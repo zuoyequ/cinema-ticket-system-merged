@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/personal/personal.js
 Page({
 
@@ -148,7 +149,7 @@ Page({
     console.log(type)
     var that=this
     wx.request({
-      url: 'http://127.0.0.1:8080/chaxun4',
+      url: API_BASE_URL + "/chaxun4",
       data:{
         id:id,
         type:type

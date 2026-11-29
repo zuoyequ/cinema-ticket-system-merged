@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/register/register.js
 Page({
 
@@ -23,7 +24,7 @@ formsubmit(ex){
     console.log('radio value changed', ex.detail.value.type)
     var that=this
     wx.request({
-        url: 'http://127.0.0.1:8080/check_Register',
+        url: API_BASE_URL + "/check_Register",
         data:{
            trName:trName,
             telephone:telephone,

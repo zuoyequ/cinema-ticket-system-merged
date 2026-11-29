@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/another/cust-swiper/index.js
 Page({
 
@@ -78,7 +79,7 @@ Page({
    
     console.log(index)
     wx.request({
-        url: 'http://127.0.0.1:8080/get_buyticket',
+        url: API_BASE_URL + "/get_buyticket",
         data:{
             index:index,
         },
@@ -204,7 +205,7 @@ Page({
     }
     var that=this
     wx.request({
-      url: 'http://127.0.0.1:8080/get_buyticket',
+      url: API_BASE_URL + "/get_buyticket",
       data:{
           index:index,
       },

@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/shopping/shopping.js
 Page({
 
@@ -24,7 +25,7 @@ Page({
     if(a!='默认'){
     var that=this
     wx.request({
-      url: 'http://127.0.0.1:8080/get_shopping2',
+      url: API_BASE_URL + "/get_shopping2",
       data:{
         type_name:a,
       },
@@ -39,7 +40,7 @@ Page({
     }else{
       var that=this
       wx.request({
-        url: 'http://127.0.0.1:8080/get_shopping',
+        url: API_BASE_URL + "/get_shopping",
         success:function(res){
             console.log(res.data)
             that.setData({
@@ -104,7 +105,7 @@ Page({
     var that=this
 
     wx.request({
-        url: 'http://127.0.0.1:8080/get_shopping',
+        url: API_BASE_URL + "/get_shopping",
         success:function(res){
             console.log(res.data)
             that.setData({

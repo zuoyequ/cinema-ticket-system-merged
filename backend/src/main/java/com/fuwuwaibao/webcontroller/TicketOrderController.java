@@ -1,8 +1,11 @@
 package com.fuwuwaibao.webcontroller;
 
+import com.alibaba.csp.sentinel.annotation.SentinelResource;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.fuwuwaibao.service.TicketOrderService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,11 +23,23 @@ public class TicketOrderController {
     public Map<String, Object> show(@RequestParam int id) { return tickets.show(id); }
 
     @GetMapping("/ticket_seats")
-    public List<Map<String, Object>> seats(@RequestParam int showId) { return tickets.seats(showId); }
+    @SentinelResource(value = "ticketSeats", blockHandler = "handleSeatsBlock")
+    public List<Map<String, Object>> seats(@RequestParam int showId) {
+        return tickets.seats(showId);
+    }
+
+    public List<Map<String, Object>> handleSeatsBlock(int showId, BlockException ex) {
+        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "选座请求过于频繁，已被限流，请稍后重试");
+    }
 
     @PostMapping("/ticket_orders")
+    @SentinelResource(value = "ticketOrder", blockHandler = "handleBookBlock")
     public Map<String, Object> book(@RequestBody BookingRequest request) {
         return tickets.book(request.userId(), request.userType(), request.showId(), request.seatIds(), request.requestId());
+    }
+
+    public Map<String, Object> handleBookBlock(BookingRequest request, BlockException ex) {
+        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "购票请求过于频繁，已被 Sentinel 限流，请稍后重试");
     }
 
     @GetMapping("/ticket_orders")

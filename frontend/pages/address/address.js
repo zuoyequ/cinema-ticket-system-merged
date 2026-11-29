@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/address/address.js
 Page({
 
@@ -24,7 +25,7 @@ Page({
        console.log(id)
     var that=this
     wx.request({
-        url: 'http://127.0.0.1:8080/delete_address',
+        url: API_BASE_URL + "/delete_address",
         data:{
           id:id
         }
@@ -51,7 +52,7 @@ Page({
   onLoad(options) {
     var that=this
     wx.request({
-        url: 'http://127.0.0.1:8080/get_address',
+        url: API_BASE_URL + "/get_address",
         success:function(res){
           
             console.log(res.data)

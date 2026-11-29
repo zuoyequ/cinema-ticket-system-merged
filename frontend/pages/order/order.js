@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 Page({
   data: {
     tab: [{name: '商品订单', isclick: true}, {name: '影票订单', isclick: false}],
@@ -21,7 +22,7 @@ Page({
     const type = wx.getStorageSync('user') || 1;
     if (!id) return;
     wx.request({
-      url: 'http://127.0.0.1:8080/shopping_order', data: {id},
+      url: API_BASE_URL + "/shopping_order", data: {id},
       success: (res) => {
         if (res.statusCode === 200 && Array.isArray(res.data)) {
           this.setData({shopping_order: res.data, payment: res.data.length ? res.data[0].payment : ''});
@@ -30,7 +31,7 @@ Page({
     });
     this.setData({ticketLoading: true, ticketError: ''});
     wx.request({
-      url: 'http://127.0.0.1:8080/ticket_orders', data: {id, type},
+      url: API_BASE_URL + "/ticket_orders", data: {id, type},
       success: (res) => {
         if (res.statusCode === 200 && Array.isArray(res.data)) this.setData({ticketList: res.data});
         else this.setData({ticketError: '影票订单加载失败，请重试'});
@@ -43,7 +44,7 @@ Page({
     const id = wx.getStorageSync('id') || this.data.id;
     if (!id) return;
     wx.request({
-      url: 'http://127.0.0.1:8080/order_notifications', data: {id},
+      url: API_BASE_URL + "/order_notifications", data: {id},
       success: (res) => {
         if (res.statusCode === 200 && Array.isArray(res.data)) this.setData({notifications: res.data});
       }
@@ -64,7 +65,7 @@ Page({
   },
   shouhuo(e) {
     wx.request({
-      url: 'http://127.0.0.1:8080/update_order', data: {id: e.currentTarget.dataset.id},
+      url: API_BASE_URL + "/update_order", data: {id: e.currentTarget.dataset.id},
       success: () => this.loadOrders()
     });
   },

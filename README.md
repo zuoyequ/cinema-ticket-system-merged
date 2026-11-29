@@ -172,3 +172,153 @@ Compose 中 Kafka 只公布容器内地址。本地 IDE 若要连接它，需要
 - [Apache Kafka Docker](https://kafka.apache.org/39/getting-started/docker/)
 - [XMemcached 客户端](https://github.com/killme2008/xmemcached)
 - [Docker Desktop Kubernetes](https://docs.docker.com/desktop/use-desktop/kubernetes/)
+
+## 服务治理与监控
+
+新增 Nacos 注册/配置中心、Sentinel 接口限流、Prometheus 和 Grafana。
+默认选座上限 120 QPS、预订上限 20 QPS。限流返回 HTTP 429 和 message；
+无效请求、座位冲突等仍保留原来的 HTTP 400/409，不会被统一兜底吞掉。
+本次配置提供限流，没有配置熔断规则。
+
+在根目录运行 `docker compose up -d --build`。首次启动会下载镜像和 Maven 依赖。
+
+| 服务 | 入口 | 说明 |
+| --- | --- | --- |
+| 后端 | http://127.0.0.1:8080/actuator/health | 健康检查 |
+| Nacos | http://127.0.0.1:8848/nacos/ | 本地演示配置中心，未开启鉴权 |
+| Prometheus | http://127.0.0.1:9090 | 指标采集 |
+| Grafana | http://127.0.0.1:3000 | 初始演示账号 admin / admin |
+
+在 Nacos 中新建配置，Data ID 为 `fuwuwaibao.properties`，Group 为 `DEFAULT_GROUP`：
+
+```properties
+cinema.sentinel.ticket-order-flow-qps=20
+cinema.sentinel.ticket-seat-flow-qps=120
+```
+
+发布后动态刷新；恢复为上面的数值即可恢复默认阈值。应用只使用这一套属性生成限流规则，
+不再同时订阅另一套 JSON 规则。Sentinel 控制台没有随 Compose 部署，也不是运行必需服务。
+如另外部署控制台，可给后端设置 `SENTINEL_DASHBOARD=控制台主机:端口`。
+
+小程序使用电脑模拟器连接 8080 端口。使用微信开发者工具导入 `frontend`，
+设置你自己的有效 AppID 或工具支持的测试号，开启“不校验合法域名”。
+没有把组员的个人测试 AppID 覆盖到共享配置。
+
+运行后端现有业务测试及新增限流回归测试（使用 H2，无需外部数据库）：
+
+```powershell
+cd backend
+mvn test
+```
+
+默认的 `FuwuwaibaoApplicationTests` 是完整应用上下文测试，需要先配置 MySQL 等运行环境，未计入上述独立回归测试。
+
+数据库初始化只在空数据卷首次运行时执行。不要用 `docker compose down -v` 或重导
+`sql/init.sql` 来处理代码合并，这会删除或重置数据库数据。
+
+
+## Elasticsearch 电影搜索（可选）
+
+搜索电影名称、主演和英文名。返回原有 MovieContentInfo 字段，保留电影 ID 和海报。
+使用 Elasticsearch HTTP API、内置 cjk 中文分析器，无需新增 Maven 依赖或分词插件。
+
+Elasticsearch 使用独立 `search` profile；原有启动命令、电影列表、登录、购票、商城和订单
+不依赖它。ES 不可用或尚未导入时，搜索返回 HTTP 503，首页保留原列表，清空关键词恢复浏览。
+普通用户、会员和管理员首页均支持输入关键词后按键盘“搜索”或点击放大镜。
+
+在项目根目录 PowerShell 执行：
+
+```powershell
+# 新增服务单独启动，不重启数据库等原有服务。
+docker compose --profile search up -d elasticsearch
+# 等待该服务健康，再更新后端。后端更新会有短暂重启。
+docker compose --profile search ps elasticsearch
+docker compose up -d --build --no-deps backend
+# 后端健康检查为 UP 后，手动同步电影数据。
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8080/api/search/movies/sync'
+$keyword = [uri]::EscapeDataString('孤注')
+Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/search/movies?keyword=$keyword"
+```
+
+- `GET /api/search/movies?keyword=孤注&size=20`：默认最多 20 条，上限 50 条；空词查询全部（受 size 限制）。
+- `POST /api/search/movies/sync`：从 MySQL 直接读取完整电影数据，手动更新搜索快照，不修改 MySQL。
+- 新增、修改或删除电影后需重新同步；没有实时同步任务。同步完成前，新电影仍可通过原列表浏览。
+- 先写入新的版本索引，全部成功后原子切换 `cinema_movies` 别名。写入失败保留旧索引和别名。
+- 为避免超时结果不确定时误删数据，本示例保留历史索引。大量重复同步会占用空间，可在维护时
+  查看 `GET http://127.0.0.1:9200/_cat/indices/cinema_movies_*?v` 并只清理未被别名使用的旧版本。
+- cjk 提供基础中文分词搜索，不支持拼音及任意子串匹配。同步接口用于本机演示维护；公开部署前需保护该接口。
+- 端口 9200 仅绑定本机，数据放在独立 `cinema-es-data` 数据卷。不要删除现有数据库数据卷。
+
+验证：
+
+```powershell
+node --test scripts/movie-search.test.cjs
+# 后端可用 Maven 运行以下独立回归测试；无需启动 ES。
+# 在 backend 目录执行：
+mvn "-Dtest=TicketOrderTest,OrderMessagingTest,ProductCacheTest,TicketGovernanceTest,MovieSearchTest" test
+```
+
+
+## 热映演示电影与新增测试
+
+`backend/src/main/resources/db/demo-hot-movies.sql` 是可重复执行的手动演示数据脚本，
+新增“星海远航（演示）”“城市追光（演示）”“夏日回声（演示）”，状态均为 `choice=2`。
+片名、演员、评分及上映日期均为虚构测试数据，海报复用项目现有本地图片。
+每部配两个 11月29日 的演示场次。主键由数据库自动生成，不覆盖已有影片或场次；
+脚本不在自动初始化列表中，不会在每次启动时写入数据库。
+
+测试文件位于 `backend/src/test/java/com/fuwuwaibao`：
+
+- `HotMovieDataTest`：6 项测试，验证热映状态及字段、场次关联、重复导入、保留原有数据、
+  原列表/详情、会员购票与重试、同座冲突。
+- `MovieSearchControllerTest`：4 项测试，验证中文搜索字段、无结果、默认参数、同步接口方法及数量。
+
+测试使用独立内存数据库或 MockMvc，不向真实 MySQL 生成订单，不要求启动 Elasticsearch。
+在 backend 目录执行：
+
+```powershell
+mvn "-Dtest=HotMovieDataTest,MovieSearchControllerTest" test
+# 包含原有及搜索回归测试：
+mvn "-Dtest=TicketOrderTest,OrderMessagingTest,ProductCacheTest,TicketGovernanceTest,MovieSearchTest,HotMovieDataTest,MovieSearchControllerTest" test
+```
+
+手动更新数据库后，需要清除 Redis 的 `cinema:movie:list` 缓存，并调用
+`POST /api/search/movies/sync` 更新搜索索引；已打开的小程序页面重新编译/刷新即可读取新列表。
+
+
+## 完整版 Kubernetes 启动
+
+已补齐 Elasticsearch、Nacos、Prometheus、Grafana。后端保持双副本，Prometheus 按 Pod 分别采集指标。
+使用本机 Docker Desktop kubeadm 集群，在项目根目录 PowerShell 执行：
+
+```powershell
+.\scripts\start-kubernetes.ps1 -StopCompose -SeedDemoMovies
+# 镜像已构建且源码没有变化时，可追加 -SkipBuild。
+```
+
+脚本先构建镜像，再停止 Compose 容器（保留数据卷）、更新 Kubernetes、等待服务就绪、
+备份 Kubernetes 数据库并按需添加三部演示影片、同步搜索索引，小程序直接连接 Kubernetes 的 NodePort 30080。
+失败时会尝试恢复 Compose 环境。小程序连接 127.0.0.1:30080；导入 frontend 后重新编译。
+
+Kubernetes 与 Compose 使用独立数据卷。三部演示影片可重复导入，其他 Compose 订单和账号修改
+不会自动复制到 Kubernetes，也不会覆盖已有 Kubernetes 数据。小程序不依赖 kubectl port-forward 进程。
+
+- 后端 NodePort：http://127.0.0.1:30080
+- Nacos：http://127.0.0.1:30088/nacos/
+- Prometheus：http://127.0.0.1:30090
+- Grafana：http://127.0.0.1:30300（初始演示账号 admin/admin）
+- Elasticsearch 为集群内部服务，数据保存在独立 PVC。
+
+查看状态：`kubectl --context docker-desktop -n cinema get pods,services,pvc`。
+本配置用于本机课程演示；中间件仍为单副本，不是生产高可用部署。
+
+
+## 小程序接口地址
+
+所有小程序请求统一读取 `frontend/utils/api.js` 的 `API_BASE_URL`。
+当前运行模式为 Kubernetes，地址是 `http://127.0.0.1:30080`，直接访问 Service NodePort，
+避免 Pod 重启后 kubectl port-forward 退出导致登录连接失败。
+如果切回 Compose，将该配置改为 `http://127.0.0.1:8080`，然后在开发者工具重新编译。
+这一设置仅适用于电脑模拟器；真机需要电脑可访问的局域网地址。
+
+地址和登录回归测试：`node --test scripts/backend-routing.test.cjs scripts/movie-search.test.cjs`。

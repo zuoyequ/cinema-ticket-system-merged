@@ -40,3 +40,7 @@ Desktop.ini
 backend/src/main/resources/application-local.properties
 backend/src/main/resources/application-local.yml
 backend/src/main/resources/application-local.yaml
+
+# WeChat DevTools files generated when the repository root is imported by mistake
+/project.config.json
+/project.private.config.json

@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/platformManager/platformManager.js
 Page({
 
@@ -101,7 +102,7 @@ Page({
     var that=this
     
     wx.request({
-        url: 'http://127.0.0.1:8080/add_Movie',
+        url: API_BASE_URL + "/add_Movie",
         data:{
             name:name,
             type:type,
@@ -128,7 +129,7 @@ Page({
     var that=this
     
     wx.request({
-        url: 'http://127.0.0.1:8080/add_shopping',
+        url: API_BASE_URL + "/add_shopping",
         data:{
           shopname:shopname,
           price:price,

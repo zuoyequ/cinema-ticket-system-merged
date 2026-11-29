@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/proDetails/proDetails.js
 Page({
 
@@ -70,7 +71,7 @@ Page({
                 icon:'success'
             })
             wx.request({
-              url: 'http://127.0.0.1:8080/insert_shoppingorder',
+              url: API_BASE_URL + "/insert_shoppingorder",
               data:{
                 id:id,
                 index:index,
@@ -124,7 +125,7 @@ Page({
     console.log(name)
     var that=this
     wx.request({
-      url: 'http://127.0.0.1:8080/chaxun1',
+      url: API_BASE_URL + "/chaxun1",
       data:{
         id:id,
       },
@@ -138,7 +139,7 @@ Page({
       }
      })
     wx.request({
-        url: 'http://127.0.0.1:8080/get_shopping1',
+        url: API_BASE_URL + "/get_shopping1",
         data:{
           name:name,
         },
@@ -168,7 +169,7 @@ Page({
     console.log(chose)
     var that=this
     wx.request({
-      url: 'http://127.0.0.1:8080/insert_shoppingcart',
+      url: API_BASE_URL + "/insert_shoppingcart",
       data:{
         id:id,
         index:index,

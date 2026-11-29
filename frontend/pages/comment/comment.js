@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/comment/comment.js
 const app=getApp()
 Page({
@@ -22,7 +23,7 @@ Page({
     var that=this
     console.log(index)
     wx.request({
-        url: 'http://127.0.0.1:8080/get_moviecontent',
+        url: API_BASE_URL + "/get_moviecontent",
         data:{
             id:index,
         },
@@ -38,7 +39,7 @@ Page({
     var that=this
     console.log(index)
     wx.request({
-        url: 'http://127.0.0.1:8080/get_moviecontent1',
+        url: API_BASE_URL + "/get_moviecontent1",
         data:{
             id:index,
         },

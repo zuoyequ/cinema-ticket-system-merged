@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/addAddress/addAddress.js
 Page({
 
@@ -61,7 +62,7 @@ Page({
     console.log(street)
     var that=this
     wx.request({
-        url: 'http://127.0.0.1:8080/add_address',
+        url: API_BASE_URL + "/add_address",
         data:{
           name:name,
           telephone:telephone,

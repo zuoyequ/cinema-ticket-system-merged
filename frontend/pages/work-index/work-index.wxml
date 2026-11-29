@@ -4,8 +4,8 @@
     <image src="/icon/logo.png" mode="aspectFit"/>
   </view>
   <view class="searchbox">
-    <input placeholder="请输入搜索" bindinput="getInput" value="{{val}}"></input>
-    <icon type="search" wx:if="{{isSearch}}"/>
+    <input placeholder="搜索电影名称或主演" bindinput="getInput" bindconfirm="searchMovies" confirm-type="search" value="{{val}}"></input>
+    <icon type="search" bindtap="searchMovies"/>
     <icon type="clear" wx:if="{{isClear}}" bind:tap="clearTap"/>
   </view>
 </view>
@@ -32,9 +32,11 @@
 </view>
 
 <view class="content">
+  <view wx:if="{{searching}}">搜索中…</view>
+  <view wx:if="{{searchDone && !searching && !get_moviecontent3.length}}">未找到相关电影</view>
   <view class="content_item" style="display: {{active==0?'block':'none'}}">
     <view class="content_item2" wx:for="{{get_moviecontent3}}">
-      <image class="image1" src="{{item.url}}" bind:tap="gotoIntroduction" data-index="1"/>
+      <image class="image1" src="{{item.url}}" bind:tap="gotoIntroduction" data-index="{{item.id}}"/>
       <view class="movieP">
         <view class="mp1"><text>{{item.movie_name}}</text></view>
         <view class="mp2"><text>观众评分：</text><text style="font-weight: 500;">{{item.score}}</text></view>

@@ -4,6 +4,7 @@ namespace: cinema
 resources:
   - k8s/namespace.yaml
   - k8s/workloads.yaml
+  - k8s/addons.yaml
 configMapGenerator:
   - name: cinema-mysql-init
     files:
@@ -19,7 +20,21 @@ configMapGenerator:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - MEMCACHED_ENABLED=true
       - MEMCACHED_SERVERS=memcached:11211
+      - NACOS_ADDR=nacos:8848
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
       - TZ=Asia/Shanghai
+  - name: cinema-prometheus-config
+    files:
+      - prometheus.yml=k8s/prometheus.yml
+  - name: cinema-grafana-datasource
+    files:
+      - datasource.yml=monitoring/grafana/provisioning/datasources/datasource.yml
+  - name: cinema-grafana-provider
+    files:
+      - provider.yml=monitoring/grafana/provisioning/dashboards/dashboard.yml
+  - name: cinema-grafana-dashboard
+    files:
+      - cinema.json=monitoring/grafana/dashboards/cinema.json
 # 本地课程演示凭据。真实部署请替换密码并使用集群的密钥管理方案。
 secretGenerator:
   - name: cinema-db

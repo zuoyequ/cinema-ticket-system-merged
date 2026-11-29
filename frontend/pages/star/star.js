@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 Page({
   data: {
     fullStarUrl: '/icon/huangxing.png', //满星图片
@@ -16,7 +17,7 @@ Page({
     })
     var that=this
        wx.request({
-         url: 'http://127.0.0.1:8080/get_moviecontent',
+         url: API_BASE_URL + "/get_moviecontent",
           data:{id:data},
            success:function(res){
            that.setData({
@@ -60,7 +61,7 @@ Page({
       console.log(star);
       console.log(e.detail.value)
       wx.request({
-        url: 'http://127.0.0.1:8080/insert_Aevaluate',
+        url: API_BASE_URL + "/insert_Aevaluate",
         data:{
             movie_name:movie_name,
             pinjia:pinglun,

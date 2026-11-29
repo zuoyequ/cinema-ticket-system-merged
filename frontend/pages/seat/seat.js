@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 Page({
   data: {
     show: null, seats: [], rowLabels: [],
@@ -11,7 +12,7 @@ Page({
       return;
     }
     wx.request({
-      url: 'http://127.0.0.1:8080/get_moviecontent2',
+      url: API_BASE_URL + "/get_moviecontent2",
       data: {time: options.time, time_start: options.time_start, movie_name: options.movie_name},
       success: (res) => {
         if (res.statusCode === 200 && Array.isArray(res.data) && res.data.length && res.data[0].buy_id) {
@@ -26,7 +27,7 @@ Page({
   },
   loadShow(showId) {
     wx.request({
-      url: 'http://127.0.0.1:8080/ticket_show', data: {id: showId},
+      url: API_BASE_URL + "/ticket_show", data: {id: showId},
       success: (res) => {
         if (res.statusCode !== 200 || !res.data.buy_id) {
           this.setData({loading: false, error: '场次加载失败，请返回重选'});
@@ -43,7 +44,7 @@ Page({
   loadSeats() {
     this.setData({loading: true});
     wx.request({
-      url: 'http://127.0.0.1:8080/ticket_seats', data: {showId: this.data.show.buy_id},
+      url: API_BASE_URL + "/ticket_seats", data: {showId: this.data.show.buy_id},
       success: (res) => {
         if (res.statusCode !== 200 || !Array.isArray(res.data)) {
           this.setData({error: '座位加载失败，请重试'});
@@ -113,7 +114,7 @@ Page({
     if (!this._requestId) this._requestId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     this.setData({buying: true});
     wx.request({
-      url: 'http://127.0.0.1:8080/ticket_orders', method: 'POST',
+      url: API_BASE_URL + "/ticket_orders", method: 'POST',
       header: {'content-type': 'application/json'},
       data: {
         userId, userType, showId: this.data.show.buy_id, requestId: this._requestId,

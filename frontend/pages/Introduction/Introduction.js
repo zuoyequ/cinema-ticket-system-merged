@@ -1,3 +1,4 @@
+const { API_BASE_URL } = require("../../utils/api.js");
 // pages/Introduction/Introduction.js
 Page({
 
@@ -80,7 +81,7 @@ Page({
    
     console.log(id)
     wx.request({
-        url: 'http://127.0.0.1:8080/get_moviecontent',
+        url: API_BASE_URL + "/get_moviecontent",
         data:{
             id:id,
         },

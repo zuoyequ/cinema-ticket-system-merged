@@ -15,7 +15,7 @@ RUN mvn -B -q -DskipTests package
 
 # 独立验证目标：docker build --target tests -t cinema-backend-tests ./backend
 FROM build AS tests
-RUN mvn -B -q -Dtest=OrderMessagingTest,ProductCacheTest,TicketOrderTest test
+RUN mvn -B -q -Dtest=OrderMessagingTest,ProductCacheTest,TicketOrderTest,TicketGovernanceTest,MovieSearchTest,HotMovieDataTest,MovieSearchControllerTest test
 
 # ========== 运行阶段：只保留 JRE 和可执行 jar ==========
 FROM eclipse-temurin:17-jre

@@ -1,5 +1,7 @@
 // pages/work-index/work-index.js
+const movieSearch = require('../../utils/movie-search.js');
 Page({
+  ...movieSearch,
 
   /**
    * 页面的初始数据
@@ -8,40 +10,16 @@ Page({
     isSearch:true,
     isClear:false,
     val:'',
+    searching: false,
+    searchDone: false,
     tab:[
       {name:'正在热映',isclick:true},
       {name:'即将上映',isclick:false},
     ],
     active:'0',
   },
-  getInput:function(e){
-    this.setData({
-      val:e.detail.value
-    })
-    if(this.data.val.length>0){
-      this.setData({
-        isSearch:false,
-        isClear:true
-      })
-    }else{
-      this.setData({
-        isSearch:true,
-        isClear:false
-      })
-    }
-  },
-  clearTap:function(e){
-    this.setData({
-      val:'',
-      isSearch:true,
-      isClear:false
-    })
-  },
   buyTicket:function(e){
     let _this=this;
-    this.setData({
-      active:e.currentTarget.dataset.index
-    })
     var index=e.currentTarget.dataset.index;
     console.log(index)
     wx.navigateTo({
@@ -65,9 +43,6 @@ Page({
   },
   gotoIntroduction(e){
     let _this=this;
-    this.setData({
-      active:e.currentTarget.dataset.index
-    })
     var id=e.currentTarget.dataset.index;
     console.log(id)
     wx.navigateTo({
@@ -79,24 +54,9 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad(options) {
-  
-    var id = wx.getStorageSync('id');
-    //var id = 1;
-    console.log('Received id:', id);
-
-    var that=this
-    wx.request({
-        url: 'http://127.0.0.1:8080/get_moviecontent3',
-        success:function(res){
-          
-            console.log(res.data)
-            that.setData({
-              get_moviecontent3:res.data,
-              id:id
-            });
-           
-        }
-       })
+    this._searchDisposed = false;
+    this.setData({id: wx.getStorageSync('id')});
+    this.loadMovieList();
   },
 
   /**
@@ -129,6 +89,8 @@ Page({
    * 生命周期函数--监听页面卸载
    */
   onUnload() {
+    this._searchDisposed = true;
+    this._searchVersion = (this._searchVersion || 0) + 1;
 
   },
 
