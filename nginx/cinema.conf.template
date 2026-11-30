@@ -1,0 +1,58 @@
+# 同学A：配置 Nginx 入口、静态网页托管和 API 反向代理。
+# 同学A：记录请求编号和上游耗时，便于从日志核对网页和 API 的请求链路。
+log_format cinema_access '$time_iso8601 $request_method $uri $status '
+                         'route=$cinema_route upstream=$upstream_status '
+                         'rt=$request_time urt=$upstream_response_time id=$request_id';
+
+map $uri $cinema_route {
+    default backend;
+    ~^/h5(?:/|$) static;
+    /api/cinema/films catalogue;
+    /api/cinema/screenings screenings;
+    ~^/api/cinema/ unmatched;
+}
+
+server {
+    listen ${CINEMA_LISTEN};
+    access_log ${CINEMA_ACCESS_LOG} cinema_access;
+    add_header X-Cinema-Gateway nginx always;
+    add_header X-Cinema-Route $cinema_route always;
+    add_header X-Request-Id $request_id always;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+
+    location = /h5 {
+        return 301 /h5/;
+    }
+
+    # 同学A：由 Nginx 直接提供场刊网页和静态资源。
+    location /h5/ {
+        root "${CINEMA_WEB_ROOT}";
+        index index.html;
+        try_files $uri $uri/ =404;
+    }
+
+    location /h5/posters/ {
+        alias "${CINEMA_POSTER_ROOT}/";
+    }
+
+    # 同学A：小程序和 H5 共用两个明确的 API 路由，复用现有 Spring Boot 接口。
+    location = /api/cinema/films {
+        proxy_pass http://${CINEMA_UPSTREAM}/get_moviecontent3;
+    }
+
+    location = /api/cinema/screenings {
+        proxy_pass http://${CINEMA_UPSTREAM}/get_buyticket;
+    }
+
+    location /api/cinema/ {
+        return 404;
+    }
+
+    # 同学A：将其他请求转发给 Spring Boot。
+    location / {
+        proxy_pass http://${CINEMA_UPSTREAM};
+    }
+}

@@ -29,9 +29,26 @@
     "localPlugins": false,
     "disableUseStrict": false,
     "useCompilerPlugins": false,
-    "condition": false
+    "condition": true
   },
-  "condition": {},
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "name": "影院场刊 · 原生图表",
+          "pathName": "pages/hybrid/hybrid",
+          "query": "",
+          "scene": null
+        },
+        {
+          "name": "影院场刊 · WebView",
+          "pathName": "pages/hybrid/hybrid",
+          "query": "view=web",
+          "scene": null
+        }
+      ]
+    }
+  },
   "editorSetting": {
     "tabIndent": "auto",
     "tabSize": 2
