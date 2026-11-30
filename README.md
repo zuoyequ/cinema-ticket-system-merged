@@ -56,16 +56,41 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-Compose 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端。Kafka 使用独立 KRaft 模式，不依赖选座所用的 ZooKeeper。Kafka 仅供容器内部访问，客户端 bootstrap 地址为 `kafka:9092`。
+Compose 启动 Nginx、MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端等服务。Kafka 使用独立 KRaft 模式，仅供容器内部访问，客户端 bootstrap 地址为 `kafka:9092`。
 
 首次使用全新 MySQL 数据卷时导入 `sql/init.sql`。后端每次启动仅执行 `CREATE TABLE IF NOT EXISTS` 新增事件箱和通知表，不重置已有数据。不要对已有数据重新执行 `sql/init.sql`，它包含删表语句。
 
-- 后端：`http://127.0.0.1:8080`
+- Nginx 网关：`http://127.0.0.1:8080`
 - 健康检查：`http://127.0.0.1:8080/actuator/health`
 - 商品接口：`http://127.0.0.1:8080/get_shopping`
 - 通知接口：`http://127.0.0.1:8080/order_notifications?id=2`
 - MySQL：`127.0.0.1:3307`，库 `cinema`，演示账号 `root / 123456`
 - Memcached：`127.0.0.1:11211`，仅绑定本机；它是易失缓存，不需要数据卷。
+
+### Nginx、Hybrid 与 ECharts
+
+在项目根目录运行 `docker compose up -d --build`。Compose 将本机 `8080` 交给 Nginx，Nginx 通过服务名 `backend:8080` 转发 API，并直接提供 `web/h5` 的网页和资源。用 Compose 演示时，在 `frontend/utils/api.js` 将 `const API_BASE_URL` 设为 `CINEMA_GATEWAY_URL`，然后在微信开发者工具重新编译。可以用下列命令检查。
+
+```powershell
+docker compose config --services
+docker compose ps nginx backend
+docker compose exec nginx nginx -t
+curl.exe --noproxy "*" -i http://127.0.0.1:8080/get_moviecontent3
+curl.exe --noproxy "*" -i http://127.0.0.1:8080/api/cinema/films
+curl.exe --noproxy "*" -i "http://127.0.0.1:8080/api/cinema/screenings?index=1"
+curl.exe --noproxy "*" -I http://127.0.0.1:8080/h5/
+docker compose logs --tail 20 nginx
+```
+
+`X-Cinema-Route` 区分影片接口 `catalogue`、排片接口 `screenings` 和网页/海报 `static`。响应里的 `X-Request-Id` 可以在 Nginx 访问日志中定位同一条请求。日志记录上游状态和耗时，省略查询参数。原有的接口地址仍可访问。
+
+在微信开发者工具里登录管理员，打开「我的 → 影院场刊」。原生页使用 `wx.request` 读取现有数据库中的影片评分和排片，由 `ec-canvas` 和 ECharts 在同一张图上切换两个指标。点击柱子会选中对应影片，下面显示场次并可打开原生选座页。排片日期随数据库内容显示。
+
+点击「打开 H5 影院场刊」，原生页把选中的影片 ID 传给 `web-view`。WebView 显示的场刊会直接展开同一部影片的简介和排片。场刊内可按片名或类型搜索，也可按评分或片名排序。影片数据和排片通过同一个 Nginx 入口加载，海报复用项目内的素材。ECharts 随小程序一起编译。
+
+开发者工具的编译模式也提供「影院场刊 · 原生图表」和「影院场刊 · WebView」，可直接打开对应画面录屏。使用 Docker 启动前，先确认宿主机的相关端口空闲，尤其是 Nginx 要使用的 `8080`。
+
+本地 `127.0.0.1` 用于电脑调试。真机或发布环境需要可访问的 HTTPS 业务域名，并配置小程序的合法请求域名和 `web-view` 业务域名。默认的 Kubernetes NodePort 地址为 `30080`，原生图表可直接读取现有 API。WebView 使用单独的 `CINEMA_GATEWAY_URL`，对应的网关必须提供 `/h5/`，并连接同一部署环境的后端。
 
 ### 微信小程序
 
@@ -318,7 +343,7 @@ Kubernetes 与 Compose 使用独立数据卷。三部演示影片可重复导入
 所有小程序请求统一读取 `frontend/utils/api.js` 的 `API_BASE_URL`。
 当前运行模式为 Kubernetes，地址是 `http://127.0.0.1:30080`，直接访问 Service NodePort，
 避免 Pod 重启后 kubectl port-forward 退出导致登录连接失败。
-如果切回 Compose，将该配置改为 `http://127.0.0.1:8080`，然后在开发者工具重新编译。
+如果切回 Compose，将 `const API_BASE_URL` 设为 `CINEMA_GATEWAY_URL`（默认 `http://127.0.0.1:8080`），然后在开发者工具重新编译。
 这一设置仅适用于电脑模拟器；真机需要电脑可访问的局域网地址。
 
 地址和登录回归测试：`node --test scripts/backend-routing.test.cjs scripts/movie-search.test.cjs`。

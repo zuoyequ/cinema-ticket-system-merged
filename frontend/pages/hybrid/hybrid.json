@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "影院场刊",
+  "usingComponents": {
+    "ec-canvas": "/ec-canvas/ec-canvas"
+  }
+}

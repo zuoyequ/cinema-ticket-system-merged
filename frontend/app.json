@@ -28,6 +28,7 @@
     "pages/EditAddress/EditAddress",
     "pages/shopping-cart/shopping-cart",
     "pages/statistics/statistics",
+    "pages/hybrid/hybrid",
     "pages/platformManager/platformManager"
   ],
   "window": {
