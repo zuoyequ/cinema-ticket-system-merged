@@ -55,6 +55,13 @@ public class TicketOrderService {
         return jdbc.queryForList(ORDER_VIEW + "WHERE user_id=? AND user_type=? ORDER BY id DESC", userId, userType);
     }
 
+    public List<Map<String, Object>> notifications(int userId, int userType) {
+        return jdbc.queryForList("SELECT n.order_id AS orderId,n.created_at AS createdAt," +
+                "CONCAT('影票订单 #',o.id,' 已预订：',o.movie_name) AS message " +
+                "FROM ticket_order_notification n JOIN ticket_order o ON o.id=n.order_id " +
+                "WHERE o.user_id=? AND o.user_type=? ORDER BY n.order_id DESC LIMIT 20", userId, userType);
+    }
+
     /** 一个事务保存整单及全部座位；场次行锁和唯一约束保障多副本/锁降级时也不会重复售出。 */
     @Transactional
     public Map<String, Object> book(int userId, int userType, int showId, List<Integer> requestedSeats, String requestId) {
@@ -119,6 +126,7 @@ public class TicketOrderService {
         for (int id : seatIds) {
             jdbc.update("INSERT INTO ticket_order_seat(order_id,show_id,seat_id) VALUES (?,?,?)", orderId, showId, id);
         }
+        jdbc.update("INSERT INTO ticket_event_outbox(order_id) VALUES (?)", orderId);
         return jdbc.queryForMap(ORDER_VIEW + "WHERE id=?", orderId);
     }
 

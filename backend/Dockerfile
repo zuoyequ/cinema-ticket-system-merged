@@ -5,17 +5,14 @@ WORKDIR /build
 # 使用阿里云 Maven 镜像，避免容器内访问 Maven Central 过慢导致构建失败
 COPY docker/maven-settings.xml /root/.m2/settings.xml
 
-# 先单独拷贝 pom.xml 并预下载依赖，利用 Docker 层缓存加速后续构建
+# 只下载实际打包依赖，构建重试时复用 Maven 缓存
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
-
-# 再拷贝源码并打包（跳过测试，测试需要额外的数据库环境）
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+RUN --mount=type=cache,id=cinema-maven,target=/root/.m2/repository,sharing=locked mvn -B -q -DskipTests package
 
 # 独立验证目标：docker build --target tests -t cinema-backend-tests ./backend
 FROM build AS tests
-RUN mvn -B -q -Dtest=OrderMessagingTest,ProductCacheTest,TicketOrderTest,TicketGovernanceTest,MovieSearchTest,HotMovieDataTest,MovieSearchControllerTest test
+RUN --mount=type=cache,id=cinema-maven,target=/root/.m2/repository,sharing=locked mvn -B -q test
 
 # ========== 运行阶段：只保留 JRE 和可执行 jar ==========
 FROM eclipse-temurin:17-jre

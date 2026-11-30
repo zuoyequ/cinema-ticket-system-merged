@@ -36,16 +36,20 @@ Page({
     this.setData({ showVerify: false, submitting: true });
     wx.request({
       url: API_BASE_URL + "/check_login",
+      method: 'POST',
+      header: {'content-type': 'application/x-www-form-urlencoded'},
       data: credentials,
       success: (res) => {
-        if (res.statusCode !== 200 || !res.data || !res.data.id) {
+        if (res.statusCode !== 200 || !res.data || !res.data.id || !res.data.accessToken) {
           wx.showModal({ title: '登录失败', content: '手机号、密码或所选角色不正确，请重试。', showCancel: false });
           return;
         }
-        getApp().globalData.myData = res.data;
+        const {accessToken, ...profile} = res.data;
+        getApp().globalData.myData = profile;
         // 先保存登录信息，再切换首页，避免首页初始化读到上一个账号。
         wx.setStorageSync('user', credentials.type);
         wx.setStorageSync('id', res.data.id);
+        wx.setStorageSync('ticketAccessToken', accessToken);
         const homePages = {
           '1': '/pages/work-index/work-index',
           '2': '/pages/work-index2/work-index2',
@@ -78,6 +82,7 @@ Page({
 
   onLoad() {
     getApp().globalData.myData = null;
+    wx.removeStorageSync('ticketAccessToken');
     this._pendingLogin = null;
   },
 

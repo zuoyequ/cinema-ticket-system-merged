@@ -4,16 +4,31 @@ import com.fuwuwaibao.entity.*;
 import com.fuwuwaibao.service.ModelService;
 import com.fuwuwaibao.service.MovieService;
 import com.fuwuwaibao.service.StudentService;
+import com.fuwuwaibao.service.TicketAccessTokens;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 public class WebController {
+    private static final Logger log = LoggerFactory.getLogger(WebController.class);
+    private final TicketAccessTokens ticketTokens;
+
+    public WebController(TicketAccessTokens ticketTokens) {
+        this.ticketTokens = ticketTokens;
+    }
+
     @Autowired
     private StudentService studentService;
     @Autowired
@@ -22,29 +37,22 @@ public class WebController {
     private MovieService movieService;
 
 
-    @RequestMapping("check_login")
-    public Object checkLogin(HttpServletRequest request) {
-        //request是获取上一个网页里面form表单里面的input类型的name的值。
-        String telephone = request.getParameter("telephone");
-        String password = request.getParameter("password");
-        int type= Integer.parseInt(request.getParameter("type"));
+    public record LoginResponse(int id, int type, String username, String telephone, String user, String accessToken) {}
 
-        if (type == 1) {
-            HttpSession session = request.getSession();
-            StudentInfo studentInfo = null;
-            studentInfo = studentService.checkLogin(telephone, password, type);
-            return studentInfo;
-        } else if (type == 2) {
-            HttpSession session = request.getSession();
-            StudentInfo studentInfo = null;
-            studentInfo = studentService.checkLogin(telephone, password, type);
-            return studentInfo;
-        } else {
-            HttpSession session = request.getSession();
-            StudentInfo studentInfo = null;
-            studentInfo = studentService.checkLogin(telephone, password, type);
-            return studentInfo;
+    @PostMapping("check_login")
+    public ResponseEntity<?> checkLogin(@RequestParam String telephone, @RequestParam String password, @RequestParam int type) {
+        if (type < 1 || type > 3) {
+            return ResponseEntity.badRequest().body(Map.of("message", "角色不正确"));
         }
+        StudentInfo account = studentService.checkLogin(telephone, password, type);
+        if (account == null) {
+            log.warn("login_rejected accountType={}", type);
+            return ResponseEntity.status(401).body(Map.of("message", "账号、密码或角色不正确"));
+        }
+        String accessToken = ticketTokens.issue(new TicketAccessTokens.Account(account.getId(), type));
+        log.info("login_succeeded accountId={} accountType={}", account.getId(), type);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                new LoginResponse(account.getId(), type, account.getUsername(), account.getTelephone(), account.getUser(), accessToken));
     }
     @RequestMapping("chaxun")
     public List<StudentInfo> check(){

@@ -45,3 +45,24 @@ CREATE TABLE IF NOT EXISTS order_notification (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_notification_user (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ticket_access_token (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,
+    user_id INT NOT NULL,
+    user_type INT NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    KEY idx_ticket_token_expiry (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ticket_event_outbox (
+    order_id BIGINT NOT NULL PRIMARY KEY,
+    sent_at TIMESTAMP NULL,
+    KEY idx_ticket_outbox_pending (sent_at,order_id),
+    CONSTRAINT fk_ticket_outbox_order FOREIGN KEY (order_id) REFERENCES ticket_order(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ticket_order_notification (
+    order_id BIGINT NOT NULL PRIMARY KEY,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ticket_notification_order FOREIGN KEY (order_id) REFERENCES ticket_order(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

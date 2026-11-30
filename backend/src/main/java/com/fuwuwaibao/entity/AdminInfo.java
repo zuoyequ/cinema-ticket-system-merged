@@ -1,5 +1,7 @@
 package com.fuwuwaibao.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class AdminInfo {
     int id;
     String username;
@@ -16,7 +18,6 @@ public class AdminInfo {
                 ", username='" + username + '\'' +
                 ", user='" + user + '\'' +
                 ", telephone='" + telephone + '\'' +
-                ", password='" + password + '\'' +
                 ", type=" + type +
                 ", state=" + state +
                 '}';
@@ -54,6 +55,7 @@ public class AdminInfo {
         this.telephone = telephone;
     }
 
+    @JsonIgnore
     public String getPassword() {
         return password;
     }

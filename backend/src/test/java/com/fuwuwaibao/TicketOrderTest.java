@@ -2,6 +2,8 @@ package com.fuwuwaibao;
 
 import com.fuwuwaibao.service.SeatLockService;
 import com.fuwuwaibao.service.TicketOrderService;
+import com.fuwuwaibao.service.TicketAccessTokens;
+import com.fuwuwaibao.service.TicketRabbitConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +33,8 @@ class TicketOrderTest {
     @BeforeEach
     void prepare() {
         jdbc.execute("SET MODE MySQL");
-        for (String table : List.of("ticket_order_seat", "ticket_order", "buyTicket", "movie_content", "seatings", "user", "member", "admin")) {
+        for (String table : List.of("ticket_order_notification", "ticket_event_outbox", "ticket_order_seat",
+                "ticket_order", "buyTicket", "movie_content", "seatings", "user", "member", "admin")) {
             jdbc.execute("DROP TABLE IF EXISTS `" + table + "`");
         }
         new ResourceDatabasePopulator(new ClassPathResource("db/middleware.sql")).execute(jdbc.getDataSource());
@@ -68,6 +71,7 @@ class TicketOrderTest {
         Object id = tickets.book(2, 1, 1, List.of(1), "retry-order-001").get("id");
         assertThat(tickets.book(2, 1, 1, List.of(1), "retry-order-001").get("id")).isEqualTo(id);
         assertThat(count("ticket_order")).isEqualTo(1);
+        assertThat(count("ticket_event_outbox")).isEqualTo(1);
         assertThatThrownBy(() -> tickets.book(2, 1, 1, List.of(2), "retry-order-001"))
                 .isInstanceOf(ResponseStatusException.class);
     }
@@ -80,6 +84,7 @@ class TicketOrderTest {
         }
         assertThat(count("ticket_order")).isZero();
         assertThat(count("ticket_order_seat")).isZero();
+        assertThat(count("ticket_event_outbox")).isZero();
     }
 
     @Test
@@ -114,6 +119,31 @@ class TicketOrderTest {
             assertThat(count("ticket_order")).isEqualTo(1);
             assertThat(count("ticket_order_seat")).isEqualTo(1);
         } finally { pool.shutdownNow(); }
+    }
+
+    @Test
+    void RabbitRedeliveryCreatesOneNotificationForTheCorrectAccount() {
+        Object id = tickets.book(2, 1, 1, List.of(1), "notify-order-001").get("id");
+        var consumer = new TicketRabbitConsumer(jdbc);
+        consumer.consume(id.toString());
+        consumer.consume(id.toString());
+        assertThat(count("ticket_order_notification")).isEqualTo(1);
+        assertThat(tickets.notifications(2, 1)).hasSize(1);
+        assertThat(tickets.notifications(1, 1)).isEmpty();
+        assertThat(tickets.notifications(2, 2)).isEmpty();
+    }
+
+    @Test
+    void bearerTokenStoredAsDigestAndRejectedAfterExpiry() {
+        var tokens = new TicketAccessTokens(jdbc);
+        var account = new TicketAccessTokens.Account(2, 1);
+        String token = tokens.issue(account);
+        assertThat(tokens.find(token)).contains(account);
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM ticket_access_token WHERE user_id=2", String.class))
+                .hasSize(64).isNotEqualTo(token);
+        jdbc.update("UPDATE ticket_access_token SET expires_at=? WHERE user_id=2",
+                java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));
+        assertThat(tokens.find(token)).isEmpty();
     }
 
     private boolean compete(int userId, CountDownLatch ready, CountDownLatch start) throws Exception {

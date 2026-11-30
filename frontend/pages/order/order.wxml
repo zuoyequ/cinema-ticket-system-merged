@@ -1,7 +1,11 @@
 <!--pages/address/address.wxml-->
-<view class="order-notifications" wx:if="{{notifications.length}}">
+<view class="order-notifications" wx:if="{{active==0 && notifications.length}}">
   <view class="notification-title">订单通知</view>
   <view class="notification-message" wx:for="{{notifications}}" wx:key="orderId">{{item.message}}</view>
+</view>
+<view class="order-notifications" wx:if="{{active==1 && ticketNotifications.length}}">
+  <view class="notification-title">影票预订提醒</view>
+  <view class="notification-message" wx:for="{{ticketNotifications}}" wx:key="orderId">{{item.message}}</view>
 </view>
 <view class="shop-list">
   <view class="head">

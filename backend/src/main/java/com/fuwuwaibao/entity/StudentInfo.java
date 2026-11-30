@@ -1,5 +1,6 @@
 package com.fuwuwaibao.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.sql.Blob;
 
 public class StudentInfo {
@@ -24,7 +25,6 @@ public class StudentInfo {
                 "id=" + id +
                 ", username='" + username + '\'' +
                 ", telephone='" + telephone + '\'' +
-                ", password='" + password + '\'' +
                 ", type=" + type +
                 ", img_url=" + img_url +
                 ", payment='" + payment + '\'' +
@@ -128,6 +128,7 @@ public class StudentInfo {
         this.telephone = telephone;
     }
 
+    @JsonIgnore
     public String getPassword() {
         return password;
     }
