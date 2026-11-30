@@ -1,0 +1,52 @@
+<!-- 同学A：通过 WebView 在小程序内展示场刊 H5。 -->
+<web-view wx:if="{{webUrl}}" src="{{webUrl}}" binderror="onWebError" />
+
+<view wx:elif="{{webFailed}}" class="programme">
+  <view class="message">场刊网页加载失败，请确认 Nginx 已启动。</view>
+  <button class="action" bindtap="openWeb">重试</button>
+</view>
+
+<view wx:else class="programme">
+  <view class="heading">影院场刊</view>
+  <view wx:if="{{status === 'loading'}}" class="message">正在读取在映影片…</view>
+  <view wx:elif="{{status === 'error'}}" class="message">影片暂时无法获取。</view>
+  <view wx:elif="{{status === 'empty'}}" class="message">暂无在映影片。</view>
+  <block wx:else>
+    <view class="overview">
+      <text class="subtitle">在映影片对比</text>
+      <text class="film-count">{{films.length}} 部</text>
+    </view>
+    <view class="metrics">
+      <button class="metric {{metric === 'score' ? 'active' : ''}}" bindtap="changeMetric" data-metric="score">影片评分</button>
+      <button class="metric {{metric === 'screenings' ? 'active' : ''}}" bindtap="changeMetric" data-metric="screenings">排片场次</button>
+    </view>
+    <view wx:if="{{chartStatus}}" class="message compact">{{chartStatus}}</view>
+    <view class="chart" style="height: {{chartHeight}}px">
+      <!-- 同学A：同一个 ECharts 画布切换评分和排片，点击柱子选择影片。 -->
+      <ec-canvas id="movie-scores" canvas-id="movie-scores" ec="{{chartConfig}}" />
+    </view>
+    <view class="film-picks" wx:if="{{selectedFilm}}">
+      <button wx:for="{{films}}" wx:key="id" class="film-pick {{selectedFilm.id === item.id ? 'active' : ''}}" bindtap="pickFilm" data-id="{{item.id}}">{{item.name}}</button>
+    </view>
+    <view wx:if="{{selectedFilm}}" class="screenings">
+      <view class="overview">
+        <text class="subtitle">{{selectedFilm.name}} · 场次</text>
+        <text wx:if="{{screeningStatus === 'ready'}}" class="film-count">{{screenings.length}} 场</text>
+      </view>
+      <view wx:if="{{screeningStatus === 'loading'}}" class="message compact">正在读取场次…</view>
+      <view wx:elif="{{screeningStatus === 'empty'}}" class="message compact">暂无场次。</view>
+      <button wx:elif="{{screeningStatus === 'error'}}" class="film-pick" bindtap="reloadScreenings">场次加载失败，点击重试</button>
+      <block wx:else>
+        <navigator wx:for="{{screenings}}" wx:key="buy_id" class="screening" url="/pages/seat/seat?showId={{item.buy_id}}">
+          <view>
+            <view class="screening-time">{{item.time}} {{item.time_start}}</view>
+            <view class="screening-hall">{{item.seat}}</view>
+          </view>
+          <view class="screening-action">{{item.price}} · 选座 ›</view>
+        </navigator>
+      </block>
+    </view>
+  </block>
+  <button wx:if="{{status === 'error'}}" class="action" bindtap="loadCatalogue">重试</button>
+  <button class="action" bindtap="goToWeb">打开 H5 影院场刊</button>
+</view>

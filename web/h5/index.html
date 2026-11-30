@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- 同学A：浏览器和小程序 WebView 共用的影院场刊。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>影院场刊</title>
+  <link rel="stylesheet" href="programme.css">
+  <script src="programme.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>影院场刊</h1>
+    <div class="filters" aria-label="影片筛选">
+      <input id="search" type="search" aria-label="搜索片名或类型" placeholder="搜索片名或类型">
+      <select id="sort" aria-label="影片排序">
+        <option value="score">评分从高到低</option>
+        <option value="score-asc">评分从低到高</option>
+        <option value="name">按片名排序</option>
+      </select>
+    </div>
+    <p id="status" role="status">正在加载影片…</p>
+    <ul id="movies" aria-label="正在上映的影片"></ul>
+    <button id="retry" type="button" hidden>重新加载</button>
+    <section id="film-detail" class="detail" aria-labelledby="detail-title" hidden>
+      <h2 id="detail-title"></h2>
+      <p id="detail-summary"></p>
+      <h3>排片信息</h3>
+      <p id="screening-status" role="status"></p>
+      <ul id="screenings" aria-label="影片的排片场次"></ul>
+      <button id="screenings-retry" type="button" hidden>重试排片</button>
+    </section>
+  </main>
+</body>
+</html>

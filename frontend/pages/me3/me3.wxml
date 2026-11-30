@@ -44,6 +44,12 @@
         <view class="txt"><text>数据统计</text></view>
         <image src="/icon/xiangyou2.png" mode="aspectFit" class="you"/>
     </view>
+    <!-- 同学A：在管理员个人页添加影院场刊入口。 -->
+    <navigator class="list" url="/pages/hybrid/hybrid" hover-class="none">
+      <image src="/icon/diany.png" mode="aspectFit" />
+      <view class="txt"><text>影院场刊</text></view>
+      <image src="/icon/xiangyou2.png" mode="aspectFit" class="you" />
+    </navigator>
     <view class="list" bind:tap="gotoPlatform" data-id="{{id}}">
       <image src="/icon/guanli.png"></image>
         <view class="txt"><text>平台管理</text></view>

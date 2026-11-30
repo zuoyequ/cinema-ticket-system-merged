@@ -2,7 +2,7 @@
 # 影院购票与影视周边商城系统 —— Docker 一键启动
 #
 # 使用方式（在项目根目录执行）：
-#   docker compose up -d           # 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端
+#   docker compose up -d           # 启动后端、Nginx 和依赖服务
 #   docker compose up -d mysql redis zookeeper   # 只启动中间件，后端用 IDE 本地跑
 #   docker compose logs -f backend               # 查看后端日志
 #   docker compose down                          # 停止
@@ -139,9 +139,30 @@ services:
       NACOS_ADDR: "nacos:8848"
       TZ: Asia/Shanghai
     ports:
-      - "8080:8080"
       # Sentinel 指标与控制台通信端口，用于控制台查看机器并下发流控/熔断规则
       - "8719:8719"
+
+  # 同学A：部署 Nginx，统一接收小程序的 API 请求和 H5 网页请求。
+  nginx:
+    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+        restart: true
+    environment:
+      CINEMA_LISTEN: "80"
+      CINEMA_UPSTREAM: "backend:8080"
+      CINEMA_WEB_ROOT: "/usr/share/nginx/html"
+      CINEMA_POSTER_ROOT: "/usr/share/nginx/posters"
+      CINEMA_ACCESS_LOG: "/var/log/nginx/access.log"
+      NGINX_ENVSUBST_FILTER: "^CINEMA_"
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx/cinema.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web:/usr/share/nginx/html:ro
+      - ./frontend/icon:/usr/share/nginx/posters:ro
 
   # ==================== 服务治理与可观测性（同学B：微服务基础设施）====================
   nacos:
