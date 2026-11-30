@@ -6,6 +6,7 @@ import com.alibaba.csp.sentinel.slots.block.flow.FlowRule;
 import com.alibaba.csp.sentinel.slots.block.flow.FlowRuleManager;
 import com.fuwuwaibao.config.SentinelFlowProperties;
 import com.fuwuwaibao.config.SentinelRuleInitializer;
+import com.fuwuwaibao.service.TicketAccessTokens.Account;
 import com.fuwuwaibao.service.TicketOrderService;
 import com.fuwuwaibao.webcontroller.TicketOrderController;
 import org.junit.jupiter.api.AfterEach;
@@ -13,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,11 +39,18 @@ class TicketGovernanceTest {
         AspectJProxyFactory factory = new AspectJProxyFactory(new TicketOrderController(tickets));
         factory.setProxyTargetClass(true);
         factory.addAspect(new SentinelResourceAspect());
-        mvc = MockMvcBuilders.standaloneSetup((TicketOrderController) factory.getProxy()).build();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(new Account(2, 1), null, List.of()));
+        SecurityContextHolder.setContext(context);
+        mvc = MockMvcBuilders.standaloneSetup((TicketOrderController) factory.getProxy())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 
     @AfterEach
-    void clearRules() { FlowRuleManager.loadRules(List.of()); }
+    void clearRules() {
+        FlowRuleManager.loadRules(List.of());
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void blockedSeatsReturn429InsteadOfAnInvalidSeatArray() throws Exception {

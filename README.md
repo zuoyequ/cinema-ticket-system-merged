@@ -11,6 +11,9 @@
 | Memcached | `ShoppingService` / `ProductCacheService` | 商品列表缓存，10 分钟 TTL；新增商品后失效 |
 | ZooKeeper / Curator | `SeatLockService` | 选座分布式锁 |
 | Kafka | `OrderEventService` → `OrderOutboxPublisher` → `OrderNotificationConsumer` | 商城订单异步通知 |
+| RabbitMQ | `TicketRabbitPublisher` → `TicketRabbitConsumer` | 影票预订提醒，支持经事件箱补发 |
+| Spring Security | `TicketSecurityConfig` / `TicketAccessTokens` | 校验登录令牌，限制影票订单及提醒访问 |
+| SLF4J / Logback | 影票登录、预订和通知 / `logback-spring.xml` | 按日志级别输出，用订单号追踪流程 |
 | Kubernetes | `kustomization.yaml` / `k8s/workloads.yaml` | 部署六个服务，后端双副本、健康检查、持久化数据库和 Kafka |
 
 ### 影票订单
@@ -23,8 +26,9 @@
 
 - `GET /ticket_show?id=1`：场次详情。
 - `GET /ticket_seats?showId=1`：当前场次座位及可选状态。
-- `POST /ticket_orders`：JSON 字段 `userId`、`userType`、`showId`、`seatIds`、`requestId`。
-- `GET /ticket_orders?id=2&type=1`：当前账号影票订单。
+- `POST /check_login`：表单字段 `telephone`、`password`、`type`，登录成功返回 `accessToken`。
+- `POST /ticket_orders`：带 Authorization Bearer 令牌，JSON 字段为 `showId`、`seatIds`、`requestId`。
+- `GET /ticket_orders` 和 `GET /ticket_notifications`：带同样的令牌，查询当前账号的影票订单与提醒。
 
 `seatings` 原始演示数据只提供一份座位布局，所有场次复用该布局；新增预订通过“场次 + 座位”区分库存。Kafka 的异步通知链路仍用于商城商品订单。
 
@@ -56,7 +60,7 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-Compose 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端。Kafka 使用独立 KRaft 模式，不依赖选座所用的 ZooKeeper。Kafka 仅供容器内部访问，客户端 bootstrap 地址为 `kafka:9092`。
+Compose 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached、RabbitMQ、后端、Nacos、Prometheus 和 Grafana。Elasticsearch 通过 `search` profile 按需启动。Kafka 使用独立 KRaft 模式，客户端通过容器网络访问 `kafka:9092`。
 
 首次使用全新 MySQL 数据卷时导入 `sql/init.sql`。后端每次启动仅执行 `CREATE TABLE IF NOT EXISTS` 新增事件箱和通知表，不重置已有数据。不要对已有数据重新执行 `sql/init.sql`，它包含删表语句。
 
@@ -69,7 +73,7 @@ Compose 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端。Kafka �
 
 ### 微信小程序
 
-微信开发者工具导入 `frontend`，使用有效的小程序 AppID 或工具提供的测试号，启用本地设置“不校验合法域名”，点击编译。使用电脑模拟器；真机不能通过手机自身的 `127.0.0.1` 访问电脑。
+用 Compose 演示时，把 `frontend/utils/api.js` 的 `API_BASE_URL` 改为 `http://127.0.0.1:8080`。微信开发者工具导入 `frontend`，使用有效的小程序 AppID 或工具提供的测试号，启用本地设置“不校验合法域名”，点击编译。使用电脑模拟器；真机不能通过手机自身的 `127.0.0.1` 访问电脑。
 
 | 角色 | 手机号 | 密码 |
 | --- | --- | --- |
@@ -78,6 +82,71 @@ Compose 启动 MySQL、Redis、ZooKeeper、Kafka、Memcached 和后端。Kafka �
 | 管理员 | 15454785658 | 123456 |
 
 商品下单后，在“我的订单”查看订单通知。影片仍使用 Redis，商城商品使用 Memcached。
+
+## 影票预订的部署与录屏讲解
+
+### 1. 启动 Compose 服务
+
+打开 Docker Desktop，在项目根目录运行以下命令。第一条构建 Java 后端并在后台启动服务，第二条检查状态。
+
+    docker compose up --detach --build
+    docker compose ps
+
+如果电脑已有其他项目占用 Redis 的 6379 端口，在同一个 PowerShell 窗口使用这份本地覆盖配置。Java 后端仍通过 Compose 的内部网络访问影院自己的 redis:6379。
+
+    $redisOverride = Join-Path $env:TEMP 'cinema-redis-local.yml'
+    @'
+    services:
+      redis:
+        ports: !reset []
+    '@ | Set-Content -LiteralPath $redisOverride -Encoding ASCII
+    docker compose -f docker-compose.yml -f $redisOverride up --detach --build
+    docker compose ps
+
+| 容器 | 录屏时讲什么 |
+| --- | --- |
+| mysql | 保存账号、订单、座位、令牌摘要、事件箱和通知。首次创建数据卷时导入演示数据。 |
+| redis | 缓存影片列表。内部端口 6379，发生主机端口冲突时可取消外部映射。 |
+| zookeeper | 为选座提供场次锁。 |
+| memcached | 缓存商城商品列表。 |
+| kafka | 保留原商城订单的异步通知。 |
+| rabbitmq | 影票提醒的消息服务器，后端连接 rabbitmq:5672。数据卷保留队列数据，容器自带健康检查。 |
+| backend | Dockerfile 先用 Maven 打包，再用 Java 17 JRE 运行 jar，对本机提供 8080 接口。 |
+| nacos、prometheus、grafana | 分别提供配置与发现、指标采集和可视化，详细配置见「服务治理与监控」。 |
+| elasticsearch | 可选的电影搜索服务，详细配置见「Elasticsearch 电影搜索」。 |
+
+打开 <http://127.0.0.1:8080/actuator/health> 看 UP。RabbitMQ 控制台是 <http://127.0.0.1:15673>，本机演示用户名为 cinema，密码默认 cinema-local-demo，可在首次创建数据卷前通过 TICKET_RABBIT_PASSWORD 设置。管理端口选 15673，避免与常用的 15672 冲突。后端允许在 RabbitMQ 暂不可用时先处理购票。
+
+录屏时打开 `docker-compose.yml`。先看 `image`，说明中间件用各自的镜像。再看 `backend.build`，说明只有 Java 后端需要从源码构建。用 RabbitMQ 举例，指出环境变量设置账号、`ports` 发布管理页面、`volumes` 保存消息数据、`healthcheck` 检查服务是否启动。最后打开 `backend/Dockerfile`，说明 Maven 阶段生成 JAR，Java 17 阶段用 `java -jar` 启动。用 `docker compose ps` 把配置和实际运行的容器对应起来。
+
+### 2. 登录与权限
+
+口播可以这样讲：“要保护的是购票和影票订单。小程序用 POST 提交账号信息，后端返回有效期八小时的随机令牌。数据库存的是令牌的 SHA-256 摘要。接着，小程序在 Authorization 请求头里带令牌。Spring Security 的过滤器找到当前账号后，订单接口直接用这个账号查订单。没有令牌返回 401，携带有效令牌但指定另一个账号时返回 403。”
+
+打开 TicketSecurityConfig.java，展示 securityMatcher 和 TicketBearerFilter。切到 TicketOrderController.java，展示 AuthenticationPrincipal 和 verifyOwner。最后打开 TicketAccessTokens.java，指出令牌的失效时间和数据库存储方式。权限改造覆盖影票接口，账号表仍沿用课程演示数据。对外部署还需要 HTTPS、密码哈希与登录限流等配套措施。
+
+### 3. RabbitMQ 和断线补发
+
+口播可以这样讲：“影票预订必须先保存。TicketOrderService 把订单、座位和待发送的订单号写进同一个数据库事务。后台每两秒检查未发送事件，把订单号发到 cinema.ticket 交换机，用 ticket.booked 路由到影票提醒队列。RabbitMQ 确认且消息可路由后，发送器才填写 sent_at。消费者写入通知时用订单号作主键，所以收到同一订单多次也只保留一条提醒。”
+
+依次打开 TicketOrderService.java、TicketRabbitConfig.java、TicketRabbitPublisher.java、TicketRabbitConsumer.java。RabbitMQ 控制台的 Exchanges 和 Queues 页面能看到普通队列与失败消息队列。发送失败会留在 MySQL 事件箱重试。消费连续失败三次后进入失败队列，供排查。消息传递采用至少一次语义。
+
+在小程序登录、选座预订，打开“我的订单 → 影票订单”查看提醒。也可在终端重复以下验收。每次会预订一个本地演示座位，并保留该笔订单供回看。故障模式先停止本项目的 RabbitMQ，验证订单仍可保存、提醒暂未生成，再启动 RabbitMQ 并等待补发。
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-stack-smoke.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-stack-smoke.ps1 -TestOutage
+
+### 4. 日志和验证
+
+口播可以这样讲：“代码用 SLF4J 写日志，Logback 决定格式和级别。令牌或密码不写入这条业务日志。用同一个订单号过滤，就能看到预订、发送确认和通知落库。遇到 RabbitMQ 故障，还能看到待发送事件留在数据库事件箱。”
+
+    docker compose logs backend | Select-String 'ticket_booking_succeeded|ticket_message_pending|ticket_message_published|ticket_notification_saved'
+    docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers
+    mvn -f backend/pom.xml test
+
+Logback 控制台格式在 `application.properties` 的 `logging.pattern.console` 中配置。数据库 SQL 迁移在 `backend/src/main/resources/db/middleware.sql`，应用启动时创建新增表。本段演示使用本机 Compose，保留挂载卷才能继续查看已有订单和通知。
+
+答辩时可以用三个观察结果收尾。无令牌返回 401，越权查单返回 403，说明账号身份和订单归属都有检查。暂停 RabbitMQ 后能继续预订，恢复后提醒补发一次，说明消息服务故障与购票请求已隔离。按同一个订单号筛选出预订、待发送、发送确认和提醒落库，说明故障前后可追踪。这些实验验证业务行为，没有测量延迟或吞吐量提升。
 
 ## 验证 Kafka 与 Memcached
 
@@ -130,7 +199,7 @@ kubectl --context docker-desktop -n cinema logs deployment/backend --all-pods=tr
 # 浏览器打开 http://localhost:30080/get_moviecontent3
 ```
 
-小程序仍使用 8080 端口。如需切换到 Kubernetes 后端：
+小程序默认使用 Kubernetes 的 30080 端口。若本地开发配置使用 8080，也可以用端口转发访问 Kubernetes 后端：
 
 ```powershell
 # 停止 Compose 服务以释放端口和内存，保留已有数据卷。
@@ -165,7 +234,7 @@ JDK 17 + Maven，初始化 MySQL 后运行 `FuwuwaibaoApplication`。默认 `KAF
 
 Compose 中 Kafka 只公布容器内地址。本地 IDE 若要连接它，需要另配对外 listener；直接用 Compose 运行完整后端最方便。
 
-当前项目沿用原有的演示账号和接口鉴权方式，Kubernetes Secret 中也是演示凭据。不要直接公开部署到互联网。
+购票订单和提醒接口已启用 Bearer 令牌校验。以上 Kubernetes 配置继续使用演示凭据，购票提醒的 RabbitMQ 部署步骤以 Docker Compose 小节为准。请在本地实验环境使用这些演示配置。
 
 ## 参考资料
 

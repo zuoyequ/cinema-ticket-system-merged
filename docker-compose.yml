@@ -133,6 +133,10 @@ services:
       ZK_CONNECT: "zookeeper:2181"
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      TICKET_RABBIT_ENABLED: "true"
+      TICKET_RABBIT_HOST: rabbitmq
+      TICKET_RABBIT_USER: cinema
+      TICKET_RABBIT_PASSWORD: "${TICKET_RABBIT_PASSWORD:-cinema-local-demo}"
       MEMCACHED_ENABLED: "true"
       MEMCACHED_SERVERS: "memcached:11211"
       ELASTICSEARCH_URL: "http://elasticsearch:9200"
@@ -219,9 +223,27 @@ services:
       retries: 30
       start_period: 30s
 
+  rabbitmq:
+    image: "${CINEMA_RABBITMQ_IMAGE:-rabbitmq:4.2-management}"
+    container_name: cinema-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: cinema
+      RABBITMQ_DEFAULT_PASS: "${TICKET_RABBIT_PASSWORD:-cinema-local-demo}"
+    ports:
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - cinema-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 volumes:
   cinema-es-data:
   cinema-mysql-data:
   cinema-redis-data:
   cinema-kafka-data:
   cinema-prometheus-data:
+  cinema-rabbitmq-data:

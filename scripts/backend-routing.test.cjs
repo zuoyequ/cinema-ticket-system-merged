@@ -32,12 +32,16 @@ for (const [role, home] of [['1','work-index'], ['2','work-index2'], ['3','work-
     const address = new URL(requests[0].url);
     assert.equal(address.origin, 'http://127.0.0.1:30080');
     assert.equal(address.pathname, '/check_login');
+    assert.equal(requests[0].method, 'POST');
+    assert.equal(requests[0].header['content-type'], 'application/x-www-form-urlencoded');
     assert.equal(requests[0].data.type, role);
-    requests[0].success({statusCode: 200, data: {id: 2}});
+    requests[0].success({statusCode: 200, data: {id: 2, accessToken: 'demo-ticket-token'}});
     requests[0].complete();
     assert.equal(storage.user, role);
     assert.equal(storage.id, 2);
+    assert.equal(storage.ticketAccessToken, 'demo-ticket-token');
     assert.equal(app.globalData.myData.id, 2);
+    assert.equal(app.globalData.myData.accessToken, undefined);
     assert.deepEqual(destinations, ['/pages/' + home + '/' + home]);
     assert.equal(page.data.submitting, false);
   });
